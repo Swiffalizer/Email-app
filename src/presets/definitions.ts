@@ -1,0 +1,106 @@
+// Preset definitions. To add a preset: add an entry here, add its screens in
+// screens.ts, and add its id to PresetId. Nothing in src/core changes.
+import type { PresetDefinition, PresetId } from './types';
+
+const gallery: PresetDefinition = {
+  id: 'gallery',
+  name: 'Gallery',
+  tagline: 'A visual feed of cards, people up top, double-tap to star.',
+  inspiredBy: 'photo-feed apps',
+  browse: 'list',
+  gestures: {
+    tap: 'open',
+    doubleTap: 'star',
+    swipeLeft: 'archive',
+    swipeRight: 'bookmark',
+    longPress: 'menu',
+  },
+  spring: { damping: 18, stiffness: 220, mass: 0.9 },
+  palette: {
+    light: {
+      dark: false,
+      bg: '#FBF8F4',
+      surface: '#FFFFFF',
+      surfaceAlt: '#F2EDE6',
+      text: '#1E1B24',
+      textMuted: '#6E6878',
+      border: '#E6DFD6',
+      accent: '#5B4BDB',
+      accentText: '#FFFFFF',
+      accent2: '#FF8A5B',
+      danger: '#D64545',
+      success: '#2F9E6B',
+      star: '#F2A93B',
+      overlay: 'rgba(20,16,30,0.45)',
+    },
+    dark: {
+      dark: true,
+      bg: '#121016',
+      surface: '#1C1922',
+      surfaceAlt: '#26222E',
+      text: '#F3F0F7',
+      textMuted: '#A39CB0',
+      border: '#2F2A38',
+      accent: '#8E80FF',
+      accentText: '#120F1C',
+      accent2: '#FF9D73',
+      danger: '#F06A6A',
+      success: '#4CC58E',
+      star: '#F7BE5C',
+      overlay: 'rgba(0,0,0,0.55)',
+    },
+  },
+};
+
+const stream: PresetDefinition = {
+  id: 'stream',
+  name: 'Stream',
+  tagline: 'One email fills the screen. Swipe up for the next.',
+  inspiredBy: 'short-video apps',
+  browse: 'one-at-a-time',
+  gestures: {
+    tap: 'open',
+    doubleTap: 'star',
+    swipeLeft: 'archive',
+    swipeRight: 'reply',
+    longPress: 'menu',
+  },
+  spring: { damping: 22, stiffness: 260, mass: 0.8 },
+  palette: {
+    light: {
+      dark: false,
+      bg: '#F3F4F8',
+      surface: '#FFFFFF',
+      surfaceAlt: '#E6E8F0',
+      text: '#14161F',
+      textMuted: '#5E6275',
+      border: '#D8DBE6',
+      accent: '#E0A100',
+      accentText: '#14161F',
+      accent2: '#7A6CF0',
+      danger: '#D9463B',
+      success: '#2A9D74',
+      star: '#E0A100',
+      overlay: 'rgba(10,12,20,0.5)',
+    },
+    dark: {
+      dark: true,
+      bg: '#07080C',
+      surface: '#12141C',
+      surfaceAlt: '#1B1E29',
+      text: '#F5F6FA',
+      textMuted: '#9CA1B5',
+      border: '#262A38',
+      accent: '#FFC233',
+      accentText: '#0B0C10',
+      accent2: '#9D92FF',
+      danger: '#FF6B5E',
+      success: '#4BD3A0',
+      star: '#FFC233',
+      overlay: 'rgba(0,0,0,0.6)',
+    },
+  },
+};
+
+export const PRESETS: Record<PresetId, PresetDefinition> = { gallery, stream };
+export const PRESET_LIST: PresetDefinition[] = [gallery, stream];
