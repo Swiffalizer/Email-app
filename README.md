@@ -24,6 +24,8 @@ Both presets use their own original names, colours and layouts. No other company
    npx expo start
    ```
 
+   **On Windows (PowerShell):** run `cd $HOME` first, so the clone doesn't try to write into a system folder. If you see "running scripts is disabled on this system", use `npm.cmd` and `npx.cmd` in place of `npm` and `npx`.
+
 4. Scan the QR code. On an iPhone, use the Camera app. On Android, scan it from inside Expo Go.
 5. Your phone and computer need to be on the same Wi-Fi. If it won't connect, run `npx expo start --tunnel`.
 6. To get updates, run `git pull` and then `npx expo start` again. Shake the phone to open a menu with Reload.
