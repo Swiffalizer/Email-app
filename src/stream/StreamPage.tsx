@@ -181,7 +181,7 @@ export function StreamPage({ thread, p, width, height, topInset, bottomInset, ac
         onTouchCancel={onTouchEnd}
       >
         <View style={{ width: contentW, gap: 20 }}>
-          {/* Header: the gesture area (double-tap to star, swipe, long press). Message text below is never a gesture target. */}
+          {/* Header: double-tap to star, long press for the menu. Sideways swipes belong to the page (swipe left returns to Gallery). */}
           <GestureSurface
             threadId={thread.id}
             surface="stream"

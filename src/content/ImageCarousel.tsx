@@ -6,6 +6,7 @@ import { AttachmentImage } from '@/components/bits';
 import { AttachmentViewer } from '@/components/AttachmentViewer';
 import type { Attachment } from '@/core/types';
 import { haptics } from '@/interaction/haptics';
+import { useBlockBackSwipe } from '@/stream/backSwipe';
 import type { Palette } from '@/theme/palette';
 
 export function ImageCarousel({ images, width, maxHeight, p }: { images: Attachment[]; width: number; maxHeight: number; p: Palette }) {
@@ -14,8 +15,10 @@ export function ImageCarousel({ images, width, maxHeight, p }: { images: Attachm
   const aspect = Math.max(0.7, Math.min(1.8, images[0]?.kind === 'image' ? (images[0].aspect ?? 1) : 1));
   const height = Math.min(maxHeight, width / aspect);
   const many = images.length > 1;
+  const blockBack = useBlockBackSwipe();
   return (
-    <View>
+    // Sideways swipes here page through photos, not back to Gallery.
+    <View onTouchStart={many ? blockBack : undefined}>
       <ScrollView
         horizontal
         pagingEnabled

@@ -4,16 +4,17 @@
 // or deleting here moves on to the next email and also updates Gallery.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { IconButton } from '@/components/bits';
 import { useGalleryList } from '@/gallery/useGalleryList';
-import { haptics, hapticTick } from '@/interaction/haptics';
+import { haptics, hapticImpact, hapticTick } from '@/interaction/haptics';
 import { useMotion } from '@/interaction/motion';
 import { measureCard, useStream, type Rect } from '@/interaction/stream';
 import { usePalette } from '@/theme/theme';
+import { BackSwipeBlock } from './backSwipe';
 import { QuickActions } from './QuickActions';
 import { StreamPage } from './StreamPage';
 
@@ -169,6 +170,62 @@ function StreamInner({ openId, origin }: { openId: string; origin: Rect | null }
     },
   });
 
+  // ---- swipe left anywhere to return to Gallery ----
+  // Manual activation: the gesture only takes over once the finger clearly
+  // moves left. Vertical movement fails it at once, so reading scroll and the
+  // swipe up / down between emails keep working, and content such as photo
+  // carousels or video controls can opt out for the touch (see backSwipe.ts).
+  const blockBack = useSharedValue(false);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const BACK_START = 14;
+  const BACK_COMMIT = W * 0.32;
+  const back = usePanGesture({
+    manualActivation: true,
+    onTouchesDown: (e) => {
+      'worklet';
+      const t = e.allTouches[0];
+      startX.set(t.absoluteX);
+      startY.set(t.absoluteY);
+      blockBack.set(false);
+    },
+    onTouchesMove: (e) => {
+      'worklet';
+      const t = e.allTouches[0];
+      const dx = t.absoluteX - startX.value;
+      const dy = t.absoluteY - startY.value;
+      if (blockBack.value || e.numberOfTouches > 1) {
+        GestureStateManager.fail(e.handlerTag);
+      } else if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
+        GestureStateManager.fail(e.handlerTag);
+      } else if (dx > BACK_START) {
+        GestureStateManager.fail(e.handlerTag);
+      } else if (dx < -BACK_START && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        GestureStateManager.activate(e.handlerTag);
+      }
+    },
+    onUpdate: (e) => {
+      'worklet';
+      // Follow the finger, with a little resistance past the commit point.
+      const x = Math.min(0, e.translationX + BACK_START);
+      dragX.set(x < -BACK_COMMIT ? -BACK_COMMIT + (x + BACK_COMMIT) * 0.85 : x);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const x = e.translationX + BACK_START;
+      if (x < -BACK_COMMIT || (e.velocityX < -800 && x < -40)) {
+        scheduleOnRN(hapticImpact, 'light');
+        dragX.set(
+          withTiming(-W, { duration: 220, easing: Easing.out(Easing.cubic) }, () => {
+            scheduleOnRN(finishClose);
+          }),
+        );
+      } else {
+        dragX.set(withSpring(0, { damping: 22, stiffness: 260 }));
+      }
+    },
+  });
+
   // ---- styles ----
   const frameStyle = useAnimatedStyle(() => {
     const t = open.value;
@@ -177,9 +234,9 @@ function StreamInner({ openId, origin }: { openId: string; origin: Rect | null }
       top: interpolate(t, [0, 1], [ry.value, 0]),
       width: interpolate(t, [0, 1], [rw.value, W]),
       height: interpolate(t, [0, 1], [rh.value, H]),
-      borderRadius: interpolate(t, [0, 1], [18, 0]),
+      borderRadius: Math.max(interpolate(t, [0, 1], [18, 0]), interpolate(Math.abs(dragX.value), [0, 80], [0, 22], 'clamp')),
       opacity: interpolate(t, [0, 0.25, 1], [0, 1, 1]),
-      transform: [{ translateX: dragX.value }],
+      transform: [{ translateX: dragX.value }, { scale: interpolate(Math.abs(dragX.value), [0, W], [1, 0.92], 'clamp') }],
     };
   });
   const contentStyle = useAnimatedStyle(() => {
@@ -191,7 +248,7 @@ function StreamInner({ openId, origin }: { openId: string; origin: Rect | null }
     };
   });
   const scrimStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(open.value, [0, 1], [0, 1]) * interpolate(dragX.value, [0, W], [1, 0], 'clamp'),
+    opacity: interpolate(open.value, [0, 1], [0, 1]) * interpolate(Math.abs(dragX.value), [0, W], [1, 0], 'clamp'),
   }));
   const dir = leaving?.dir ?? 1;
   const enterStyle = useAnimatedStyle(() => ({
@@ -218,58 +275,65 @@ function StreamInner({ openId, origin }: { openId: string; origin: Rect | null }
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay }, scrimStyle]} />
       <Animated.View style={[styles.frame, { backgroundColor: p.bg }, frameStyle]} accessibilityViewIsModal>
-        <Animated.View style={[{ width: W, height: H }, contentStyle]}>
-          {leavingThread && leaving ? (
-            <Animated.View style={[StyleSheet.absoluteFill, exitStyle]} pointerEvents="none">
-              <StreamPage
-                thread={leavingThread}
-                p={p}
-                width={W}
-                height={H}
-                topInset={insets.top}
-                bottomInset={insets.bottom}
-                active={false}
-                onNext={() => {}}
-                onPrev={() => {}}
-              />
+        <BackSwipeBlock.Provider value={blockBack}>
+          <GestureDetector gesture={back}>
+            <Animated.View style={[{ width: W, height: H }, contentStyle]}>
+              {leavingThread && leaving ? (
+                <Animated.View style={[StyleSheet.absoluteFill, exitStyle]} pointerEvents="none">
+                  <StreamPage
+                    thread={leavingThread}
+                    p={p}
+                    width={W}
+                    height={H}
+                    topInset={insets.top}
+                    bottomInset={insets.bottom}
+                    active={false}
+                    onNext={() => {}}
+                    onPrev={() => {}}
+                  />
+                </Animated.View>
+              ) : null}
+              <Animated.View key={thread.id} style={[StyleSheet.absoluteFill, enterStyle]}>
+                <StreamPage
+                  thread={thread}
+                  p={p}
+                  width={W}
+                  height={H}
+                  topInset={insets.top}
+                  bottomInset={insets.bottom}
+                  active
+                  next={neighbors.next}
+                  prev={neighbors.prev}
+                  onNext={() => go(1)}
+                  onPrev={() => go(-1)}
+                />
+              </Animated.View>
+
+              {/* Top bar */}
+              <View
+                style={[
+                  styles.top,
+                  { paddingTop: insets.top + 4, backgroundColor: p.dark ? 'rgba(14,13,18,0.92)' : 'rgba(247,245,242,0.94)' },
+                ]}
+              >
+                <IconButton name="chevron-back" color={p.text} size={26} label="Back to Gallery" onPress={requestClose} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: p.text, fontWeight: '700' }}>Stream</Text>
+                  <Text style={{ color: p.textMuted, fontSize: 12 }}>{position}</Text>
+                </View>
+                <IconButton name="chevron-up" color={neighbors.prev ? p.text : p.border} label="Previous email" onPress={() => go(-1)} />
+                <IconButton name="chevron-down" color={neighbors.next ? p.text : p.border} label="Next email" onPress={() => go(1)} />
+              </View>
+
+              <QuickActions thread={thread} p={p} bottom={insets.bottom + 14} />
+
+              {/* Left edge: swipe right to go back to Gallery. */}
+              <GestureDetector gesture={edge}>
+                <View style={[styles.edge, { top: insets.top + 60 }]} accessibilityElementsHidden />
+              </GestureDetector>
             </Animated.View>
-          ) : null}
-          <Animated.View key={thread.id} style={[StyleSheet.absoluteFill, enterStyle]}>
-            <StreamPage
-              thread={thread}
-              p={p}
-              width={W}
-              height={H}
-              topInset={insets.top}
-              bottomInset={insets.bottom}
-              active
-              next={neighbors.next}
-              prev={neighbors.prev}
-              onNext={() => go(1)}
-              onPrev={() => go(-1)}
-            />
-          </Animated.View>
-
-          {/* Top bar */}
-          <View
-            style={[styles.top, { paddingTop: insets.top + 4, backgroundColor: p.dark ? 'rgba(14,13,18,0.92)' : 'rgba(247,245,242,0.94)' }]}
-          >
-            <IconButton name="chevron-back" color={p.text} size={26} label="Back to Gallery" onPress={requestClose} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: p.text, fontWeight: '700' }}>Stream</Text>
-              <Text style={{ color: p.textMuted, fontSize: 12 }}>{position}</Text>
-            </View>
-            <IconButton name="chevron-up" color={neighbors.prev ? p.text : p.border} label="Previous email" onPress={() => go(-1)} />
-            <IconButton name="chevron-down" color={neighbors.next ? p.text : p.border} label="Next email" onPress={() => go(1)} />
-          </View>
-
-          <QuickActions thread={thread} p={p} bottom={insets.bottom + 14} />
-
-          {/* Left edge: swipe right to go back to Gallery. */}
-          <GestureDetector gesture={edge}>
-            <View style={[styles.edge, { top: insets.top + 60 }]} accessibilityElementsHidden />
           </GestureDetector>
-        </Animated.View>
+        </BackSwipeBlock.Provider>
       </Animated.View>
     </View>
   );

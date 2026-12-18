@@ -74,6 +74,12 @@ export const DESTRUCTIVE: ActionId[] = ['archive', 'delete'];
 
 export const REMAPPABLE: GestureId[] = ['swipeLeft', 'swipeRight', 'doubleTap', 'longPress'];
 
+/** Gestures the user can remap on each surface. */
+export const REMAPPABLE_ON: Record<Surface, GestureId[]> = {
+  gallery: REMAPPABLE,
+  stream: ['doubleTap', 'longPress'],
+};
+
 export const ASSIGNABLE_ACTIONS: ActionId[] = [
   'archive',
   'delete',
@@ -91,8 +97,9 @@ export const ASSIGNABLE_ACTIONS: ActionId[] = [
 
 export const DEFAULT_GESTURES: Record<Surface, GestureMap> = {
   gallery: { tap: 'open', doubleTap: 'star', swipeLeft: 'archive', swipeRight: 'toggleRead', longPress: 'menu' },
-  // In Stream these only apply to the header and media area, never to message text.
-  stream: { tap: 'none', doubleTap: 'star', swipeLeft: 'archive', swipeRight: 'reply', longPress: 'menu' },
+  // In Stream these only apply to the header, never to message text. Sideways
+  // swipes are reserved for navigation there (swipe left returns to Gallery).
+  stream: { tap: 'none', doubleTap: 'star', swipeLeft: 'none', swipeRight: 'none', longPress: 'menu' },
 };
 
 export const SURFACE_LABELS: Record<Surface, string> = { gallery: 'Gallery cards', stream: 'Stream header' };
@@ -100,5 +107,8 @@ export const SURFACE_LABELS: Record<Surface, string> = { gallery: 'Gallery cards
 /** Defaults merged with the user's own remapping. */
 export function useGestureMap(surface: Surface): GestureMap {
   const overrides = useSettings((s) => s.gestureOverrides[surface]);
-  return { ...DEFAULT_GESTURES[surface], ...overrides };
+  const map = { ...DEFAULT_GESTURES[surface], ...overrides };
+  // Older saved remaps of Stream swipes are ignored now that swipes navigate.
+  if (surface === 'stream') return { ...map, swipeLeft: 'none', swipeRight: 'none' };
+  return map;
 }

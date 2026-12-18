@@ -361,7 +361,7 @@ function MeetViews({ p }: { p: Palette }) {
         p={p}
         icon="albums-outline"
         title="Stream"
-        sub="Read the full email, then swipe up from the end for the next one, or down from the top for the previous. Swipe from the left edge to go back."
+        sub="Read the full email, then swipe up from the end for the next one, or down from the top for the previous. Swipe left to go back to Gallery."
       />
     </>
   );

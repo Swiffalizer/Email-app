@@ -24,7 +24,7 @@ import {
   ASSIGNABLE_ACTIONS,
   GESTURE_HINTS,
   GESTURE_LABELS,
-  REMAPPABLE,
+  REMAPPABLE_ON,
   SURFACE_LABELS,
   useGestureMap,
   type ActionId,
@@ -94,7 +94,7 @@ export default function SettingsScreen() {
   const [editing, setEditing] = useState<GestureId | null>(null);
   const [lastTest, setLastTest] = useState<string | null>(null);
 
-  const duplicates = REMAPPABLE.filter((g) => map[g] !== 'none' && REMAPPABLE.some((o) => o !== g && map[o] === map[g]));
+  const duplicates = REMAPPABLE_ON[surface].filter((g) => map[g] !== 'none' && REMAPPABLE_ON[surface].some((o) => o !== g && map[o] === map[g]));
 
   const confirm = (title: string, onYes: () => void) => {
     if (Platform.OS === 'web') return onYes();
@@ -167,7 +167,7 @@ export default function SettingsScreen() {
           p={p}
           note={
             surface === 'stream'
-              ? 'In Stream these work on the header and media area only, so reading and selecting text is never interrupted. Swipe up at the end or down at the top always moves between emails.'
+              ? 'In Stream these work on the email header only, so reading and selecting text is never interrupted. Swipe left returns to Gallery, and swipe up at the end or down at the top moves between emails.'
               : 'Tap always opens Stream. Every action is also in the long-press menu and on-screen buttons.'
           }
         >
@@ -186,7 +186,7 @@ export default function SettingsScreen() {
               ]}
             />
           </View>
-          {REMAPPABLE.map((g) => (
+          {REMAPPABLE_ON[surface].map((g) => (
             <View key={g}>
               <Pressable
                 onPress={() => {

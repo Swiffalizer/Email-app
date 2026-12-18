@@ -72,7 +72,7 @@ export function GalleryScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         {selecting ? (
           <>
-            <Text style={[styles.title, { color: p.text, fontSize: 22 }]} accessibilityLiveRegion="polite">
+            <Text style={[styles.title, styles.selTitle, { color: p.text }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {selected.length} selected
             </Text>
             <Pressable
@@ -91,13 +91,13 @@ export function GalleryScreen() {
           </>
         ) : (
           <>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: p.text }]} accessibilityRole="header">
+            <View style={styles.titleBlock}>
+              <Text style={[styles.title, { color: p.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} accessibilityRole="header">
                 {VIEW_LABELS[view]}
               </Text>
-              <Text style={{ color: p.textMuted, fontSize: 13 }}>
-                {list.length} {list.length === 1 ? 'email' : 'emails'}
-                {unread ? ` · ${unread} unread` : ''}
+              <Text style={[styles.stats, { color: p.textMuted }]} numberOfLines={1}>
+                {list.length.toLocaleString()} {list.length === 1 ? 'email' : 'emails'}
+                {unread ? ` · ${unread.toLocaleString()} unread` : ''}
               </Text>
             </View>
             <IconButton
@@ -202,8 +202,12 @@ export function GalleryScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 6, gap: 4 },
-  title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5, flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 8, gap: 4, minHeight: 56 },
+  // Title and stats stack in a column that shrinks before the icons do, so long counts never overlap.
+  titleBlock: { flex: 1, minWidth: 0, gap: 2, paddingRight: 8 },
+  title: { fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5 },
+  selTitle: { flex: 1, fontSize: 22, lineHeight: 28 },
+  stats: { fontSize: 13, lineHeight: 18 },
   chips: { paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   empty: { alignItems: 'center', gap: 8, paddingTop: 80, paddingHorizontal: 40 },

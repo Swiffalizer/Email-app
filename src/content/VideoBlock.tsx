@@ -12,6 +12,7 @@ import { media } from '@/core/media';
 import { useSettings } from '@/core/settingsStore';
 import type { Attachment } from '@/core/types';
 import { haptics } from '@/interaction/haptics';
+import { useBlockBackSwipe } from '@/stream/backSwipe';
 import type { Palette } from '@/theme/palette';
 import { formatSize } from '@/components/bits';
 
@@ -62,9 +63,11 @@ export function VideoBlock({ att, active, p, maxHeight }: { att: Video; active: 
 
   const cue = captions ? att.captions?.find((c) => currentTime >= c.start && currentTime < c.end) : undefined;
   const width = Math.min(400, maxHeight * att.aspect);
+  const blockBack = useBlockBackSwipe();
 
   return (
-    <View style={{ alignItems: 'center', gap: 8 }}>
+    // Scrubbing the video must not count as a swipe back to Gallery.
+    <View style={{ alignItems: 'center', gap: 8 }} onTouchStart={blockBack}>
       <View style={[styles.frame, { width: '100%', maxWidth: width, aspectRatio: att.aspect, maxHeight }]}>
         <VideoView
           ref={view}
