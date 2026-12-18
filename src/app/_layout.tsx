@@ -8,12 +8,11 @@ import { useMail } from '@/core/mailStore';
 import { useHydrated, useSettings } from '@/core/settingsStore';
 import { useMotion } from '@/interaction/motion';
 import { ToastHost } from '@/interaction/toast';
-import { usePalette, usePreset } from '@/presets/usePreset';
+import { usePalette } from '@/theme/theme';
 
 export default function RootLayout() {
   const ready = useHydrated(useSettings, useMail);
   const p = usePalette();
-  const preset = usePreset();
   const motion = useMotion();
 
   return (
@@ -32,14 +31,6 @@ export default function RootLayout() {
               <Stack.Screen name="index" options={{ animation: 'none' }} />
               <Stack.Screen name="onboarding" options={{ animation: motion ? 'fade' : 'none', gestureEnabled: false }} />
               <Stack.Screen name="inbox" options={{ animation: motion ? 'fade' : 'none', gestureEnabled: false }} />
-              <Stack.Screen
-                name="thread/[id]"
-                options={
-                  preset.id === 'stream'
-                    ? { presentation: 'modal', animation: motion ? 'slide_from_bottom' : 'none' }
-                    : { animation: motion ? 'slide_from_right' : 'none' }
-                }
-              />
               <Stack.Screen name="compose" options={{ presentation: 'modal', animation: motion ? 'slide_from_bottom' : 'none' }} />
               <Stack.Screen name="settings" options={{ animation: motion ? 'slide_from_right' : 'none' }} />
             </Stack>

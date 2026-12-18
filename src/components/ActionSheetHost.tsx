@@ -3,26 +3,32 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useThread } from '@/core/mailStore';
-import { performAction, useActionSheet } from '@/interaction/actions';
+import { useMail, useThread } from '@/core/mailStore';
+import { performAction, snoozeThread, SNOOZE_OPTIONS, useActionSheet } from '@/interaction/actions';
+import { useStream } from '@/interaction/stream';
 import { ACTION_ICONS, type ActionId } from '@/interaction/gestures';
-import { usePalette } from '@/presets/usePreset';
+import { usePalette } from '@/theme/theme';
 
 export function ActionSheetHost() {
   const threadId = useActionSheet((s) => s.threadId);
   const close = useActionSheet((s) => s.close);
+  const mode = useActionSheet((s) => s.mode);
+  const streamId = useStream((s) => s.openId);
   const thread = useThread(threadId ?? undefined);
   const p = usePalette();
   const insets = useSafeAreaInsets();
   if (!threadId || !thread) return null;
 
+  const inStream = streamId === threadId;
   const items: { action: ActionId; label: string; icon?: string; danger?: boolean }[] = [
-    { action: 'open', label: 'Open' },
+    ...(inStream ? [] : [{ action: 'open' as const, label: 'Open in Stream' }]),
     { action: 'reply', label: 'Reply' },
     { action: 'forward', label: 'Forward' },
     { action: 'star', label: thread.starred ? 'Remove star' : 'Star', icon: thread.starred ? 'star-outline' : 'star' },
     { action: 'bookmark', label: thread.bookmarked ? 'Remove from Saved' : 'Save for later' },
     { action: 'toggleRead', label: thread.unread ? 'Mark as read' : 'Mark as unread' },
+    { action: 'snooze', label: thread.snoozedUntil ? 'Change snooze' : 'Snooze' },
+    ...(streamId ? [] : [{ action: 'select' as const, label: 'Select multiple' }]),
     { action: 'archive', label: thread.folder === 'archive' ? 'Move to Inbox' : 'Archive' },
     { action: 'delete', label: thread.folder === 'trash' ? 'Restore from Trash' : 'Delete', danger: thread.folder !== 'trash' },
   ];
@@ -35,25 +41,50 @@ export function ActionSheetHost() {
         <Text style={[styles.title, { color: p.textMuted }]} numberOfLines={1}>
           {thread.subject}
         </Text>
-        {items.map((it) => (
+        {mode === 'snooze'
+          ? SNOOZE_OPTIONS.map((o) => (
+              <Pressable
+                key={o.id}
+                onPress={() => {
+                  close();
+                  snoozeThread(thread.id, o);
+                }}
+                style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.surfaceAlt : 'transparent' }]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="time-outline" size={22} color={p.text} />
+                <Text style={[styles.label, { color: p.text, flex: 1 }]}>{o.label}</Text>
+                <Text style={{ color: p.textMuted }}>{o.detail}</Text>
+              </Pressable>
+            ))
+          : items.map((it) => (
+              <Pressable
+                key={it.action}
+                onPress={() => {
+                  close();
+                  // Let the sheet start closing before the next sheet or screen.
+                  setTimeout(() => performAction(it.action, thread.id), it.action === 'snooze' ? 280 : 60);
+                }}
+                style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.surfaceAlt : 'transparent' }]}
+                accessibilityRole="button"
+              >
+                <Ionicons name={(it.icon ?? ACTION_ICONS[it.action]) as never} size={22} color={it.danger ? p.danger : p.text} />
+                <Text style={[styles.label, { color: it.danger ? p.danger : p.text }]}>{it.label}</Text>
+              </Pressable>
+            ))}
+        {mode === 'snooze' && thread.snoozedUntil ? (
           <Pressable
-            key={it.action}
             onPress={() => {
               close();
-              // Let the sheet start closing before navigating.
-              setTimeout(() => performAction(it.action, thread.id), 60);
+              useMail.getState().snooze(thread.id, undefined);
             }}
             style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.surfaceAlt : 'transparent' }]}
             accessibilityRole="button"
           >
-            <Ionicons
-              name={(it.icon ?? ACTION_ICONS[it.action]) as never}
-              size={22}
-              color={it.danger ? p.danger : p.text}
-            />
-            <Text style={[styles.label, { color: it.danger ? p.danger : p.text }]}>{it.label}</Text>
+            <Ionicons name="close-circle-outline" size={22} color={p.text} />
+            <Text style={[styles.label, { color: p.text }]}>Unsnooze now</Text>
           </Pressable>
-        ))}
+        ) : null}
       </View>
     </Modal>
   );

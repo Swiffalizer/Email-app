@@ -2,18 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/bits';
 import { useMail, useThread } from '@/core/mailStore';
@@ -21,7 +10,7 @@ import { CONTACTS } from '@/core/mockData';
 import { lastMessage, ME, threadAttachments, type Contact } from '@/core/types';
 import { haptics } from '@/interaction/haptics';
 import { showToast } from '@/interaction/toast';
-import { usePalette } from '@/presets/usePreset';
+import { usePalette } from '@/theme/theme';
 
 type Mode = 'new' | 'reply' | 'forward';
 
@@ -33,7 +22,7 @@ function prefixed(prefix: string, subject: string) {
 }
 
 export default function ComposeScreen() {
-  const params = useLocalSearchParams<{ mode?: string; threadId?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; threadId?: string; all?: string }>();
   const mode: Mode = params.mode === 'reply' || params.mode === 'forward' ? params.mode : 'new';
   const thread = useThread(params.threadId);
   const p = usePalette();
@@ -45,15 +34,13 @@ export default function ComposeScreen() {
   const participants = useMemo(() => {
     if (!thread) return [];
     const m = new Map<string, Contact>();
-    thread.messages.forEach((msg) =>
-      [msg.from, ...msg.to, ...(msg.cc ?? [])].forEach((c) => c.email !== ME.email && m.set(c.email, c)),
-    );
+    thread.messages.forEach((msg) => [msg.from, ...msg.to, ...(msg.cc ?? [])].forEach((c) => c.email !== ME.email && m.set(c.email, c)));
     return [...m.values()];
   }, [thread]);
 
   const [to, setTo] = useState<Contact[]>([]);
   const [query, setQuery] = useState('');
-  const [replyAll, setReplyAll] = useState(false);
+  const [replyAll, setReplyAll] = useState(params.all === '1');
   const [subject, setSubject] = useState(() =>
     thread ? (mode === 'forward' ? prefixed('Fwd:', thread.subject) : prefixed('Re:', thread.subject)) : '',
   );
@@ -120,12 +107,7 @@ export default function ComposeScreen() {
           <Text style={{ color: p.text, fontSize: 16 }}>Cancel</Text>
         </Pressable>
         <Text style={[styles.title, { color: p.text }]}>{title}</Text>
-        <Pressable
-          onPress={send}
-          style={[styles.send, { backgroundColor: p.accent }]}
-          accessibilityRole="button"
-          accessibilityLabel="Send"
-        >
+        <Pressable onPress={send} style={[styles.send, { backgroundColor: p.accent }]} accessibilityRole="button" accessibilityLabel="Send">
           <Ionicons name="paper-plane" size={16} color={p.accentText} />
           <Text style={{ color: p.accentText, fontWeight: '700' }}>Send</Text>
         </Pressable>
@@ -263,10 +245,25 @@ export default function ComposeScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   title: { fontSize: 17, fontWeight: '700' },
   send: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 50 },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 50,
+  },
   label: { fontSize: 15, width: 60 },
   input: { fontSize: 16, paddingVertical: 4 },
   chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

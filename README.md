@@ -1,14 +1,12 @@
 # Muscle Mail (working name): interactive prototype
 
-An email app that adapts to the gestures people already know from social apps.
-This prototype runs on simulated mail and has two interaction presets:
+One email app that brings familiar social-app habits into a single, original experience.
+It has two core views that share the same mailbox:
 
-| Preset | Borrows habits from | Feel |
-| --- | --- | --- |
-| **Gallery** | photo-feed apps (Instagram-style) | Card feed, people row on top, double-tap to star, swipe cards, page sideways between emails |
-| **Stream** | short-video apps (TikTok-style) | One email per screen, swipe up for next, action rail on the right, tap to read |
+- **Gallery** is where you browse: a grid of cards that show what each email really contains (photos, video, a document, a delivery, or just the words).
+- **Stream** is where you read: tap a card and it opens full screen with the whole message ready. Swipe up from the end for the next email, or down from the top for the previous one.
 
-Both presets use their own original names, colours and layouts. No other company's logos, icons or artwork are used.
+The prototype runs on simulated mail. There are no real providers, AI, payments or paid services. No other company's logos, icons or artwork are used, and social networks are named in plain text only.
 
 ## Run it on your phone
 
@@ -28,36 +26,43 @@ Both presets use their own original names, colours and layouts. No other company
 
 4. Scan the QR code. On an iPhone, use the Camera app. On Android, scan it from inside Expo Go.
 5. Your phone and computer need to be on the same Wi-Fi. If it won't connect, run `npx expo start --tunnel`.
-6. To get updates, run `git pull` and then `npx expo start` again. Shake the phone to open a menu with Reload.
+6. To get updates, run `git pull`, then `npm install` (new packages were added for video), then `npx expo start` again. Shake the phone to open a menu with Reload.
 
 Haptics only work on a real phone. `npx expo start --web` opens a browser preview without haptics.
 
 ## What to try (about 10 minutes)
 
-1. Do the onboarding and pick the app you use most.
-2. **Gallery:** double-tap a card to star it. Swipe a card left to archive it, then press Undo. Swipe right to save it. Long-press a card to open the menu. Tap someone in the people row to see only their mail. Pull down to refresh. Open an email and swipe sideways to the next one. Tap a photo, then pinch or double-tap to zoom.
-3. **Stream:** swipe up through the emails. Double-tap to star. Use the right-side rail. Swipe left to archive. Tap to read the full conversation, then reply.
-4. **Settings** (the person icon in Gallery, the sliders icon in Stream): switch presets and notice that nothing is lost. Remap gestures and try them on the test pad. Change the theme, haptics strength and motion.
-5. Note anything that felt wrong or that your thumb expected to work differently.
+1. **Onboarding:** connect a pretend account (or use the sample mailbox), look at the permissions and the Gallery and Stream intro, pick notifications, then connect a pretend social account or tap **Skip for now**.
+2. **Gallery:** scroll and notice how cards differ: photos, a vertical video, a document, a delivery status, a receipt, an offer, a newsletter with images blocked, a long read and plain messages. Double-tap a card to star it. Swipe left to archive, then Undo. Swipe right to mark read or unread. Long-press for the menu. Pull down to refresh (a new email arrives). Tap the check-circle icon to select several emails and archive them together.
+3. **Stream:** tap a card. Read the whole email, then swipe up from the bottom for the next one. Scroll a long email (Pixel Notes) and notice that scrolling never jumps to another email until you swipe again at the end. Swipe down at the top to go back. Swipe in from the left edge, press back, or use the Android back button to return: Gallery is where you left it.
+4. **Media:** the trail video plays muted with captions (Wi-Fi only by default), and pauses when you move on. Try mute, captions and full screen. Swipe through Maya's photos and tap one to pinch-zoom. Open the PDF preview on the roadmap email. On the Product Weekly email tap **Show images**. Tap the video link in Priya's email and notice it asks first.
+5. **Quick actions** at the bottom of Stream: reply, reply all, forward, star, archive, delete (both with Undo) and **More** for mark unread, snooze and save.
+6. **Settings:** remap gestures for Gallery cards and the Stream header and try them on the test pad. Change video autoplay, captions, remote images, notifications, theme, haptics and motion.
+7. Note anything that felt wrong or that your thumb expected to work differently.
 
 ## Architecture
 
 ```
 src/
-  app/            Expo Router screens: onboarding, inbox, thread/[id], compose, settings
-  core/           Email domain. Types, simulated mailbox, mail and settings stores (zustand + AsyncStorage)
-  interaction/    Gesture vocabulary, GestureSurface (gesture engine), actions, haptics, motion, undo toast
-  presets/        definitions.ts (data: gestures, palette, spring) + screens.ts (Inbox and Reader per preset)
-  components/     Shared views: ThreadView, ActionBar, AttachmentViewer, ActionSheetHost
+  app/          Expo Router screens: onboarding, inbox (Gallery + Stream), compose, settings
+  core/         Shared email engine: types, content classifier, simulated mailbox, media registry, mail/settings/ui stores
+  gallery/      Gallery renderer: masonry grid, adaptive cards, multi-select
+  stream/       Stream renderer: overlay with card expansion, scroll-aware page navigation, quick actions
+  content/      Media-adaptive content renderer: video, image carousel, documents, safe rich email, orders, links
+  interaction/  Shared gesture and haptic system: gesture maps per surface, GestureSurface, actions, haptics, motion, undo toast, Stream/selection state
+  social/       Optional modules: mail providers and mock social connections
+  components/   Shared bits: avatars, attachment viewer, long-press menu
 ```
 
-- Presets never touch storage. Every gesture and button calls `performAction`, so haptics, undo and behaviour are the same everywhere.
-- **Adding a preset:** add a definition in `presets/definitions.ts`, add its Inbox and Reader in `presets/screens.ts`, and extend `PresetId`. Nothing in `core/` changes.
-- **Adding real email:** replace `core/mockData.ts` with a provider adapter that produces the same `Thread` / `Message` types, and replay mail-store actions to the provider. The UI stays the same.
-- Destructive actions never delete permanently. Delete moves mail to Trash, and both archive and delete show Undo.
+- Gallery and Stream read the same store, so a change in one shows in the other immediately. Stream sits on top of Gallery, so Gallery keeps its scroll position.
+- `core/contentKind.ts` decides how an email is shown, from what is really in it. No stock or decorative images are added.
+- Every gesture, button and menu calls `performAction`, so haptics, undo and behaviour are the same everywhere. Delete moves mail to Trash; archive, delete, snooze and bulk actions all have Undo.
+- In Stream, gestures (double-tap, long press, sideways swipes) only apply to the header area, never to message text. Moving between emails needs a fresh swipe that starts at the end or top of the message.
+- HTML email is reduced to safe blocks. Remote images load only for verified senders (configurable), tracking pixels are always removed, and links show their real domain and ask before opening.
+- **Adding real email:** replace `core/mockData.ts` with a provider adapter (OAuth 2.0, no stored passwords) that produces the same `Thread` / `Message` types. The UI stays the same.
 - Animations follow the phone's Reduce Motion setting unless the user overrides it.
 
-Stack: Expo SDK 58, React Native, TypeScript, Expo Router, Reanimated 4, Gesture Handler 3, expo-haptics, zustand.
+Stack: Expo SDK 58, React Native, TypeScript, Expo Router, Reanimated 4, Gesture Handler 3, expo-video, expo-haptics, expo-network, zustand.
 
 ## Checks
 

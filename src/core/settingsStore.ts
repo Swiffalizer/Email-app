@@ -2,52 +2,73 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { ActionId, GestureId, GestureMap } from '@/interaction/gestures';
-import type { PresetId } from '@/presets/types';
+import type { ActionId, GestureId, GestureMap, Surface } from '@/interaction/gestures';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type HapticsLevel = 'off' | 'light' | 'medium' | 'strong';
 export type MotionMode = 'system' | 'full' | 'reduced';
-export type Density = 'compact' | 'immersive';
+export type AutoplayMode = 'wifi' | 'always' | 'never';
+export type RemoteImages = 'verified' | 'never' | 'always';
+export type NotifyMode = 'all' | 'important' | 'none';
 
-type SettingsState = {
+/** A simulated mailbox connection. Real ones will hold an OAuth token reference, never a password. */
+export type ConnectedAccount = { provider: string; address: string };
+
+type Data = {
   onboarded: boolean;
-  presetId: PresetId;
   themeMode: ThemeMode;
   haptics: HapticsLevel;
   motion: MotionMode;
-  density: Density;
-  gestureOverrides: Partial<Record<PresetId, Partial<GestureMap>>>;
-  /** Which app the user said they open most, kept only to show it back to them. */
-  favoriteApp?: string;
-  set: (patch: Partial<Omit<SettingsState, 'set' | 'setGesture' | 'resetGestures'>>) => void;
-  setGesture: (preset: PresetId, gesture: GestureId, action: ActionId) => void;
-  resetGestures: (preset: PresetId) => void;
+  gestureOverrides: Partial<Record<Surface, Partial<GestureMap>>>;
+  autoplay: AutoplayMode;
+  captions: boolean;
+  remoteImages: RemoteImages;
+  accounts: ConnectedAccount[];
+  notifications: NotifyMode;
+  quietHours: boolean;
+  appLock: boolean;
+  /** Ids of mock social connections. Optional and never required. */
+  social: string[];
+};
+
+type SettingsState = Data & {
+  set: (patch: Partial<Data>) => void;
+  setGesture: (surface: Surface, gesture: GestureId, action: ActionId) => void;
+  resetGestures: (surface: Surface) => void;
+};
+
+export const DEFAULT_SETTINGS: Data = {
+  onboarded: false,
+  themeMode: 'system',
+  haptics: 'medium',
+  motion: 'system',
+  gestureOverrides: {},
+  autoplay: 'wifi',
+  captions: true,
+  remoteImages: 'verified',
+  accounts: [],
+  notifications: 'important',
+  quietHours: true,
+  appLock: false,
+  social: [],
 };
 
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
-      onboarded: false,
-      presetId: 'gallery',
-      themeMode: 'system',
-      haptics: 'medium',
-      motion: 'system',
-      density: 'immersive',
-      gestureOverrides: {},
+      ...DEFAULT_SETTINGS,
       set: (patch) => set(patch),
-      setGesture: (preset, gesture, action) =>
+      setGesture: (surface, gesture, action) =>
         set((s) => ({
           gestureOverrides: {
             ...s.gestureOverrides,
-            [preset]: { ...s.gestureOverrides[preset], [gesture]: action },
+            [surface]: { ...s.gestureOverrides[surface], [gesture]: action },
           },
         })),
-      resetGestures: (preset) =>
-        set((s) => ({ gestureOverrides: { ...s.gestureOverrides, [preset]: {} } })),
+      resetGestures: (surface) => set((s) => ({ gestureOverrides: { ...s.gestureOverrides, [surface]: {} } })),
     }),
     {
-      name: 'settings-v1',
+      name: 'settings-v2',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ set: _s, setGesture: _g, resetGestures: _r, ...rest }) => rest,
     },

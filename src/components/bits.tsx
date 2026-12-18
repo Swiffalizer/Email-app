@@ -1,14 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 // Gesture-handler's Pressable takes part in gesture arbitration, so a button
 // inside a swipeable card wins over the card's own tap.
 import { Pressable } from 'react-native-gesture-handler';
+import { media } from '@/core/media';
 import type { Attachment, Contact } from '@/core/types';
 import { hueColor } from '@/theme/palette';
 
 export function initials(name: string) {
-  const parts = name.replace(/[^\p{L}\s&]/gu, '').split(/\s+/).filter(Boolean);
+  const parts = name
+    .replace(/[^\p{L}\s&]/gu, '')
+    .split(/\s+/)
+    .filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
@@ -47,7 +51,7 @@ export function Avatar({
   ring?: boolean;
   ringColor?: string;
 }) {
-  const inner = (
+  const face = (
     <View
       style={{
         width: size,
@@ -60,6 +64,29 @@ export function Avatar({
     >
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{initials(contact.name)}</Text>
     </View>
+  );
+  // Verified senders get a small check badge; it never replaces their initials.
+  const inner = contact.verified ? (
+    <View accessibilityLabel={`${contact.name}, verified sender`}>
+      {face}
+      <View
+        style={{
+          position: 'absolute',
+          right: -2,
+          bottom: -2,
+          width: Math.max(14, size * 0.36),
+          height: Math.max(14, size * 0.36),
+          borderRadius: 99,
+          backgroundColor: dark ? '#1A1920' : '#fff',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name="checkmark-circle" size={Math.max(12, size * 0.32)} color="#3B82F6" />
+      </View>
+    </View>
+  ) : (
+    face
   );
   if (!ring) return inner;
   // Ring = unread mail from this sender. A soft rounded-square frame keeps it our own.
@@ -77,8 +104,9 @@ export function Avatar({
   );
 }
 
-const FILE_ICONS: Record<Attachment['kind'], string> = {
+export const FILE_ICONS: Record<Attachment['kind'], string> = {
   image: 'image-outline',
+  video: 'videocam-outline',
   pdf: 'document-text-outline',
   doc: 'document-outline',
   sheet: 'grid-outline',
@@ -89,9 +117,35 @@ export function formatSize(kb: number) {
   return kb >= 1000 ? `${(kb / 1000).toFixed(1)} MB` : `${kb} KB`;
 }
 
-/** Simulated photo: an original gradient painting from two hues. */
+/** An image attachment: its real file, or a neutral placeholder when the file is not available. */
+export function AttachmentImage({
+  att,
+  style,
+  dark,
+  fit = 'cover',
+}: {
+  att: Attachment;
+  style?: StyleProp<ImageStyle>;
+  dark: boolean;
+  fit?: 'cover' | 'contain';
+}) {
+  const src = att.kind === 'image' ? media(att.src) : att.kind === 'video' ? media(att.poster) : undefined;
+  if (src) {
+    return (
+      <Image
+        source={src}
+        resizeMode={fit}
+        style={style}
+        accessibilityLabel={att.kind === 'image' ? (att.alt ?? att.name) : `Video preview for ${att.name}`}
+      />
+    );
+  }
+  return <PhotoTile att={att} dark={dark} style={style as StyleProp<ViewStyle>} />;
+}
+
+/** Placeholder for an image whose file is not on the device (no fake content). */
 export function PhotoTile({ att, style, dark }: { att: Attachment; style?: StyleProp<ViewStyle>; dark: boolean }) {
-  const [a, b] = att.hues ?? [200, 260];
+  const [a, b] = (att.kind === 'image' && att.hues) || [220, 240];
   return (
     <LinearGradient
       colors={[`hsl(${a}, 70%, ${dark ? 45 : 62}%)`, `hsl(${b}, 65%, ${dark ? 32 : 48}%)`]}
@@ -99,9 +153,8 @@ export function PhotoTile({ att, style, dark }: { att: Attachment; style?: Style
       end={{ x: 1, y: 1 }}
       style={[{ overflow: 'hidden' }, style]}
     >
-      <View style={[StyleSheet.absoluteFill, { opacity: 0.25 }]}>
-        <View style={{ position: 'absolute', width: '70%', aspectRatio: 1, borderRadius: 999, backgroundColor: '#fff', left: '-15%', bottom: '-30%' }} />
-        <View style={{ position: 'absolute', width: '40%', aspectRatio: 1, borderRadius: 999, backgroundColor: '#fff', right: '10%', top: '12%' }} />
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+        <Ionicons name="image-outline" size={28} color="rgba(255,255,255,0.8)" />
       </View>
     </LinearGradient>
   );

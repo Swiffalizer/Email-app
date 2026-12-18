@@ -1,12 +1,13 @@
-// Single source of truth for mail data, shared by every preset.
+// Single source of truth for mail data. Gallery and Stream both read from
+// here, so a change made in one view shows up in the other immediately.
 // Writes are local-first; a future sync engine will replay them to the provider.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { createMailbox } from './mockData';
-import { Contact, FolderId, ME, Message, Thread, threadDate } from './types';
+import { createMailbox, incomingMail } from './mockData';
+import { Contact, FolderId, isSnoozed, ME, Message, Thread, threadDate } from './types';
 
-export type MailView = 'inbox' | 'starred' | 'saved' | 'archive' | 'trash' | 'sent';
+export type MailView = 'inbox' | 'starred' | 'saved' | 'snoozed' | 'archive' | 'trash' | 'sent';
 
 type ComposeInput = {
   to: Contact[];
@@ -20,6 +21,14 @@ type MailState = {
   setStarred: (id: string, value: boolean) => void;
   setBookmarked: (id: string, value: boolean) => void;
   setUnread: (id: string, value: boolean) => void;
+  snooze: (id: string, until: string | undefined) => void;
+  /** Apply one change to many threads (multi-select). */
+  bulk: (ids: string[], fn: (t: Thread) => Partial<Thread>) => void;
+  /** Restore exact earlier copies of threads (undo for bulk actions). */
+  restore: (copies: Thread[]) => void;
+  /** Simulated fetch for pull to refresh. Returns how many new emails arrived. */
+  refresh: () => Promise<number>;
+  received: number;
   sendNew: (input: ComposeInput) => string;
   sendReply: (threadId: string, body: string, replyAll: boolean) => void;
   sendForward: (threadId: string, input: ComposeInput) => string;
@@ -39,9 +48,19 @@ export const useMail = create<MailState>()(
       threads: createMailbox(),
       move: (id, folder) => set((s) => ({ threads: patch(s.threads, id, (t) => ({ ...t, folder })) })),
       setStarred: (id, value) => set((s) => ({ threads: patch(s.threads, id, (t) => ({ ...t, starred: value })) })),
-      setBookmarked: (id, value) =>
-        set((s) => ({ threads: patch(s.threads, id, (t) => ({ ...t, bookmarked: value })) })),
+      setBookmarked: (id, value) => set((s) => ({ threads: patch(s.threads, id, (t) => ({ ...t, bookmarked: value })) })),
       setUnread: (id, value) => set((s) => ({ threads: patch(s.threads, id, (t) => ({ ...t, unread: value })) })),
+      snooze: (id, until) => set((s) => ({ threads: patch(s.threads, id, (t) => ({ ...t, snoozedUntil: until })) })),
+      bulk: (ids, fn) => set((s) => ({ threads: s.threads.map((t) => (ids.includes(t.id) ? { ...t, ...fn(t) } : t)) })),
+      restore: (copies) => set((s) => ({ threads: s.threads.map((t) => copies.find((c) => c.id === t.id) ?? t) })),
+      received: 0,
+      refresh: async () => {
+        await new Promise((r) => setTimeout(r, 900));
+        const next = incomingMail(get().received);
+        if (!next) return 0;
+        set((s) => ({ threads: [next, ...s.threads], received: s.received + 1 }));
+        return 1;
+      },
       sendNew: ({ to, subject, body }) => {
         const id = newId('t');
         const message: Message = { id: newId('m'), from: ME, to, date: new Date().toISOString(), body };
@@ -113,20 +132,22 @@ export const useMail = create<MailState>()(
         set((s) => ({ threads: [thread, ...s.threads] }));
         return id;
       },
-      reset: () => set({ threads: createMailbox() }),
+      reset: () => set({ threads: createMailbox(), received: 0 }),
     }),
     {
-      name: 'mail-v1',
+      name: 'mail-v2',
       storage: createJSONStorage(() => AsyncStorage),
     },
   ),
 );
 
-export function selectView(threads: Thread[], view: MailView): Thread[] {
+export function selectView(threads: Thread[], view: MailView, now = Date.now()): Thread[] {
   const list = threads.filter((t) => {
     switch (view) {
       case 'inbox':
-        return t.folder === 'inbox';
+        return t.folder === 'inbox' && !isSnoozed(t, now);
+      case 'snoozed':
+        return t.folder === 'inbox' && isSnoozed(t, now);
       case 'starred':
         return t.starred && t.folder !== 'trash';
       case 'saved':
@@ -146,6 +167,7 @@ export const VIEW_LABELS: Record<MailView, string> = {
   inbox: 'Inbox',
   starred: 'Starred',
   saved: 'Saved',
+  snoozed: 'Snoozed',
   archive: 'Archive',
   trash: 'Trash',
   sent: 'Sent',

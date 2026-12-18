@@ -7,7 +7,7 @@ import Animated, { FadeOutDown, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { haptics } from './haptics';
-import { usePalette } from '@/presets/usePreset';
+import { usePalette } from '@/theme/theme';
 import { useMotion } from './motion';
 
 type Toast = { id: number; message: string; icon?: string; undo?: () => void };
@@ -49,16 +49,11 @@ export function ToastHost() {
       key={toast.id}
       entering={motion ? SlideInDown.springify().damping(18) : undefined}
       exiting={motion ? FadeOutDown.duration(160) : undefined}
-      style={[
-        styles.wrap,
-        { bottom: insets.bottom + 84, backgroundColor: p.dark ? '#F4F1EC' : '#1C1B22' },
-      ]}
+      style={[styles.wrap, { bottom: insets.bottom + 84, backgroundColor: p.dark ? '#F4F1EC' : '#1C1B22' }]}
       pointerEvents="box-none"
       accessibilityLiveRegion="polite"
     >
-      {toast.icon ? (
-        <Ionicons name={toast.icon as never} size={18} color={p.dark ? '#1C1B22' : '#F4F1EC'} />
-      ) : null}
+      {toast.icon ? <Ionicons name={toast.icon as never} size={18} color={p.dark ? '#1C1B22' : '#F4F1EC'} /> : null}
       <Text style={[styles.msg, { color: p.dark ? '#1C1B22' : '#F4F1EC' }]} numberOfLines={1}>
         {toast.message}
       </Text>

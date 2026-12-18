@@ -1,16 +1,13 @@
-import Animated, { FadeIn } from 'react-native-reanimated';
-import { useMotion } from '@/interaction/motion';
-import { SCREENS } from '@/presets/screens';
-import { usePreset } from '@/presets/usePreset';
+import { View } from 'react-native';
+import { GalleryScreen } from '@/gallery/GalleryScreen';
+import { StreamOverlay } from '@/stream/StreamOverlay';
 
-/** Renders the active preset's inbox. Switching presets swaps this instantly. */
-export default function InboxRoute() {
-  const preset = usePreset();
-  const motion = useMotion();
-  const { Inbox } = SCREENS[preset.id];
+/** Gallery is always mounted underneath; Stream opens on top of it. */
+export default function Inbox() {
   return (
-    <Animated.View key={preset.id} style={{ flex: 1 }} entering={motion ? FadeIn.duration(220) : undefined}>
-      <Inbox />
-    </Animated.View>
+    <View style={{ flex: 1 }}>
+      <GalleryScreen />
+      <StreamOverlay />
+    </View>
   );
 }

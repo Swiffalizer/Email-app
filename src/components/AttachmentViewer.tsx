@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Attachment } from '@/core/types';
 import { haptics, hapticTick } from '@/interaction/haptics';
-import { IconButton, PhotoTile, formatSize } from './bits';
+import { AttachmentImage, IconButton, formatSize } from './bits';
 
 function ZoomPage({ att, dark, onDismiss }: { att: Attachment; dark: boolean; onDismiss: () => void }) {
   const { width, height } = useWindowDimensions();
@@ -69,12 +69,17 @@ function ZoomPage({ att, dark, onDismiss }: { att: Attachment; dark: boolean; on
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: dy.value }, { scale: scale.value * interpolate(Math.abs(dy.value), [0, 300], [1, 0.85], 'clamp') }],
   }));
-  const side = Math.min(width - 24, height * 0.6);
+  const aspect = att.kind === 'image' && att.aspect ? att.aspect : 1;
+  const w = Math.min(width, height * 0.8 * aspect);
   return (
     <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
       <GestureDetector gesture={gesture}>
-        <Animated.View style={style} accessible accessibilityLabel={`Image ${att.name}. Pinch or double-tap to zoom.`}>
-          <PhotoTile att={att} dark={dark} style={{ width: side, height: side, borderRadius: 18 }} />
+        <Animated.View
+          style={style}
+          accessible
+          accessibilityLabel={`${att.kind === 'image' && att.alt ? att.alt : att.name}. Pinch or double-tap to zoom.`}
+        >
+          <AttachmentImage att={att} dark={dark} fit="contain" style={{ width: w, height: w / aspect }} />
         </Animated.View>
       </GestureDetector>
     </View>

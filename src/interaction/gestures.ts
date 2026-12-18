@@ -1,5 +1,8 @@
-// Gesture vocabulary and the actions they can trigger. Presets ship a default
-// map; the user can override any remappable gesture per preset.
+// Gesture vocabulary and the actions they can trigger. Gallery cards and the
+// Stream reader each have a default map, and the user can remap either one.
+import { useSettings } from '@/core/settingsStore';
+
+export type Surface = 'gallery' | 'stream';
 
 export type GestureId = 'swipeLeft' | 'swipeRight' | 'doubleTap' | 'longPress' | 'tap';
 
@@ -11,6 +14,8 @@ export type ActionId =
   | 'star'
   | 'bookmark'
   | 'toggleRead'
+  | 'snooze'
+  | 'select'
   | 'open'
   | 'menu'
   | 'none';
@@ -41,7 +46,9 @@ export const ACTION_LABELS: Record<ActionId, string> = {
   star: 'Star',
   bookmark: 'Save for later',
   toggleRead: 'Mark read / unread',
-  open: 'Open email',
+  snooze: 'Snooze',
+  select: 'Select',
+  open: 'Open in Stream',
   menu: 'Show actions menu',
   none: 'Do nothing',
 };
@@ -55,6 +62,8 @@ export const ACTION_ICONS: Record<ActionId, string> = {
   star: 'star',
   bookmark: 'bookmark',
   toggleRead: 'mail-unread-outline',
+  snooze: 'time-outline',
+  select: 'checkmark-circle-outline',
   open: 'open-outline',
   menu: 'ellipsis-horizontal',
   none: 'remove-outline',
@@ -73,7 +82,23 @@ export const ASSIGNABLE_ACTIONS: ActionId[] = [
   'star',
   'bookmark',
   'toggleRead',
+  'snooze',
+  'select',
   'open',
   'menu',
   'none',
 ];
+
+export const DEFAULT_GESTURES: Record<Surface, GestureMap> = {
+  gallery: { tap: 'open', doubleTap: 'star', swipeLeft: 'archive', swipeRight: 'toggleRead', longPress: 'menu' },
+  // In Stream these only apply to the header and media area, never to message text.
+  stream: { tap: 'none', doubleTap: 'star', swipeLeft: 'archive', swipeRight: 'reply', longPress: 'menu' },
+};
+
+export const SURFACE_LABELS: Record<Surface, string> = { gallery: 'Gallery cards', stream: 'Stream header' };
+
+/** Defaults merged with the user's own remapping. */
+export function useGestureMap(surface: Surface): GestureMap {
+  const overrides = useSettings((s) => s.gestureOverrides[surface]);
+  return { ...DEFAULT_GESTURES[surface], ...overrides };
+}

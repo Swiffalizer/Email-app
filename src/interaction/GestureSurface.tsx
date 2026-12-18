@@ -1,5 +1,5 @@
-// Wraps any email surface (a card, a full-screen page) and turns the active
-// preset's gesture map into behavior: swipe left/right with a reveal and a
+// Wraps an email surface (a Gallery card, the Stream header) and turns that
+// surface's gesture map into behavior: swipe left/right with a reveal and a
 // threshold haptic, double-tap, tap and long press. Every gesture also has an
 // accessibility action, so nothing is gesture-only.
 import { Ionicons } from '@expo/vector-icons';
@@ -13,26 +13,21 @@ import {
   usePanGesture,
   useTapGesture,
 } from 'react-native-gesture-handler';
-import Animated, {
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useGestureMap, usePalette, usePreset } from '@/presets/usePreset';
+import { SPRING, usePalette } from '@/theme/theme';
 import type { Palette } from '@/theme/palette';
 import { performAction } from './actions';
-import { ACTION_ICONS, ACTION_LABELS, DESTRUCTIVE, type ActionId, type GestureId } from './gestures';
+import { ACTION_ICONS, ACTION_LABELS, DESTRUCTIVE, useGestureMap, type ActionId, type GestureId, type Surface } from './gestures';
 import { hapticTick } from './haptics';
 import { useMotion } from './motion';
 
 type Props = {
   threadId: string;
+  surface: Surface;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** Called on double-tap before the action runs, for a preset's own burst animation. */
+  /** Called on double-tap before the action runs, for the star burst animation. */
   onDoubleTap?: (action: ActionId) => void;
   /** Override for tap (for example, expand in place instead of opening). */
   onTap?: () => void;
@@ -66,6 +61,7 @@ const THRESHOLD = 0.28;
 
 export function GestureSurface({
   threadId,
+  surface,
   children,
   style,
   onDoubleTap,
@@ -75,9 +71,8 @@ export function GestureSurface({
   accessibilityLabel,
   dryRun,
 }: Props) {
-  const map = useGestureMap();
+  const map = useGestureMap(surface);
   const p = usePalette();
-  const preset = usePreset();
   const motion = useMotion();
   const { width } = useWindowDimensions();
 
@@ -108,7 +103,7 @@ export function GestureSurface({
     [leftAction, rightAction, run, tx],
   );
 
-  const spring = preset.spring;
+  const spring = SPRING;
   const testMode = !!dryRun;
   const threshold = width * THRESHOLD;
 
@@ -168,7 +163,7 @@ export function GestureSurface({
     runOnJS: true,
     onActivate: () => {
       if (onTap) onTap();
-      else run('tap', map.tap);
+      else if (map.tap !== 'none') run('tap', map.tap);
     },
   });
 
@@ -239,7 +234,8 @@ export function GestureSurface({
           accessibilityActions={a11yActions}
           onAccessibilityAction={(e) => {
             const name = e.nativeEvent.actionName;
-            performAction(name === 'activate' ? 'open' : (name as ActionId), threadId);
+            if (name === 'activate' && onTap) onTap();
+            else performAction(name === 'activate' ? 'open' : (name as ActionId), threadId);
           }}
         >
           {children}
